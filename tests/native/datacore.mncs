@@ -15,29 +15,23 @@ use mncs.data.table.v1 as table;
 use mncs.data.ops.v1 as ops;
 use mncs.data.image.v1 as image;
 
-// One 8-byte spelling chunk from explicit bytes (no string literals).
-fn c8(a: byte, b: byte, c: byte, d: byte, e: byte, f: byte, g: byte, h: byte) -> (result: [byte; 8]) {
-    return [a, b, c, d, e, f, g, h];
-}
-
-// One 32-byte text spelling: three live bytes plus length.
-fn t32(a: byte, b: byte, c: byte, len: u64) -> (result: [byte; 32]) {
+fn t32(a: byte, b: byte, c: byte) -> (result: [byte; 32]) {
     return [a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 }
 
 // Test schema: id Int required, name Text optional, age Int optional,
 // ok Bool required.
 fn test_schema() -> (result: Schema4) {
-    let id_col: ColumnSpec = schema.make_column(c8(105, 100, 0, 0, 0, 0, 0, 0), 2, CellKind.Int, true);
-    let name_col: ColumnSpec = schema.make_column(c8(110, 97, 109, 101, 0, 0, 0, 0), 4, CellKind.Text, false);
-    let age_col: ColumnSpec = schema.make_column(c8(97, 103, 101, 0, 0, 0, 0, 0), 3, CellKind.Int, false);
-    let ok_col: ColumnSpec = schema.make_column(c8(111, 107, 0, 0, 0, 0, 0, 0), 2, CellKind.Bool, true);
+    let id_col: ColumnSpec = schema.make_column([105, 100, 0, 0, 0, 0, 0, 0], 2, CellKind.Int, true);
+    let name_col: ColumnSpec = schema.make_column([110, 97, 109, 101, 0, 0, 0, 0], 4, CellKind.Text, false);
+    let age_col: ColumnSpec = schema.make_column([97, 103, 101, 0, 0, 0, 0, 0], 3, CellKind.Int, false);
+    let ok_col: ColumnSpec = schema.make_column([111, 107, 0, 0, 0, 0, 0, 0], 2, CellKind.Bool, true);
     return schema.make_schema(id_col, name_col, age_col, ok_col);
 }
 
 // A valid row: [id, name, age, ok].
 fn good_row() -> (result: [Cell; 4]) {
-    return [cell.int_cell(7), cell.text_cell(t32(97, 110, 110, 3), 3), cell.int_cell(33), cell.bool_cell(true)];
+    return [cell.int_cell(7), cell.text_cell(t32(97, 110, 110), 3), cell.int_cell(33), cell.bool_cell(true)];
 }
 
 fn int_row(a: i64, b: i64, c: i64, d: i64) -> (result: [Cell; 4]) {
@@ -48,7 +42,7 @@ fn int_row(a: i64, b: i64, c: i64, d: i64) -> (result: [Cell; 4]) {
 
 test cell_kind_checks() -> (result: TestResult) {
     let i: bool = cell.is_kind(cell.int_cell(1), CellKind.Int);
-    let t: bool = cell.is_kind(cell.text_cell(t32(97, 0, 0, 1), 1), CellKind.Text);
+    let t: bool = cell.is_kind(cell.text_cell(t32(97, 0, 0), 1), CellKind.Text);
     let b: bool = cell.is_kind(cell.bool_cell(false), CellKind.Bool);
     let cross: bool = cell.is_kind(cell.int_cell(1), CellKind.Text) == false;
     let missing_none: bool = cell.is_kind(cell.missing_cell(), CellKind.Int) == false;
@@ -76,9 +70,9 @@ test cell_equality() -> (result: TestResult) {
     let a: Cell = cell.int_cell(5);
     let b: Cell = cell.int_cell(5);
     let c: Cell = cell.int_cell(6);
-    let t1: Cell = cell.text_cell(t32(97, 98, 99, 3), 3);
-    let t2: Cell = cell.text_cell(t32(97, 98, 99, 3), 3);
-    let t3: Cell = cell.text_cell(t32(97, 98, 100, 3), 3);
+    let t1: Cell = cell.text_cell(t32(97, 98, 99), 3);
+    let t2: Cell = cell.text_cell(t32(97, 98, 99), 3);
+    let t3: Cell = cell.text_cell(t32(97, 98, 100), 3);
     let same_missing: bool = cell.cell_eq(cell.missing_cell(), cell.missing_cell());
     let ok: bool = cell.cell_eq(a, b) && cell.cell_eq(a, c) == false && cell.cell_eq(t1, t2) && cell.cell_eq(t1, t3) == false;
     let cross: bool = cell.cell_eq(a, t1) == false && cell.cell_eq(cell.bool_cell(true), cell.bool_cell(false)) == false;
@@ -106,9 +100,9 @@ test payload_projection() -> (result: TestResult) {
 
 test find_column_positions() -> (result: TestResult) {
     let spec: Schema4 = test_schema();
-    let id_hit: ColumnHit = schema.find_column(spec, schema.pad_name(c8(105, 100, 0, 0, 0, 0, 0, 0), 2), 2);
-    let ok_hit: ColumnHit = schema.find_column(spec, schema.pad_name(c8(111, 107, 0, 0, 0, 0, 0, 0), 2), 2);
-    let no_hit: ColumnHit = schema.find_column(spec, schema.pad_name(c8(122, 122, 122, 0, 0, 0, 0, 0), 3), 3);
+    let id_hit: ColumnHit = schema.find_column(spec, schema.pad_name([105, 100, 0, 0, 0, 0, 0, 0], 2), 2);
+    let ok_hit: ColumnHit = schema.find_column(spec, schema.pad_name([111, 107, 0, 0, 0, 0, 0, 0], 2), 2);
+    let no_hit: ColumnHit = schema.find_column(spec, schema.pad_name([122, 122, 122, 0, 0, 0, 0, 0], 3), 3);
     let ok: bool = id_hit.found && id_hit.index == 0 && ok_hit.found && ok_hit.index == 3 && no_hit.found == false;
     return from_assertion(equals_bool(true, ok, 6007));
 }
@@ -122,7 +116,7 @@ test validate_clean_row() -> (result: TestResult) {
 
 test validate_missing_required() -> (result: TestResult) {
     let m: Cell = cell.missing_cell();
-    let row: [Cell; 4] = [m, cell.text_cell(t32(97, 110, 110, 3), 3), cell.int_cell(33), cell.bool_cell(true)];
+    let row: [Cell; 4] = [m, cell.text_cell(t32(97, 110, 110), 3), cell.int_cell(33), cell.bool_cell(true)];
     let checked: Validation = validate.validate_row4(test_schema(), row);
     let first: FieldFailure = checked.failures[0];
     let ok: bool = checked.ok == false && checked.count == 1 && first.col == 0 && validate.fail_code(first.kind) == 1;
@@ -137,7 +131,7 @@ test validate_optional_missing_ok() -> (result: TestResult) {
 }
 
 test validate_type_mismatch() -> (result: TestResult) {
-    let row: [Cell; 4] = [cell.text_cell(t32(120, 0, 0, 1), 1), cell.text_cell(t32(97, 110, 110, 3), 3), cell.int_cell(33), cell.bool_cell(true)];
+    let row: [Cell; 4] = [cell.text_cell(t32(120, 0, 0), 1), cell.text_cell(t32(97, 110, 110), 3), cell.int_cell(33), cell.bool_cell(true)];
     let checked: Validation = validate.validate_row4(test_schema(), row);
     let first: FieldFailure = checked.failures[0];
     let ok: bool = checked.ok == false && first.col == 0 && validate.fail_code(first.kind) == 2 && first.detail == 0;
@@ -145,7 +139,7 @@ test validate_type_mismatch() -> (result: TestResult) {
 }
 
 test validate_invalid_cell() -> (result: TestResult) {
-    let row: [Cell; 4] = [cell.int_cell(7), cell.text_cell(t32(97, 110, 110, 3), 3), cell.invalid_cell(1), cell.bool_cell(true)];
+    let row: [Cell; 4] = [cell.int_cell(7), cell.text_cell(t32(97, 110, 110), 3), cell.invalid_cell(1), cell.bool_cell(true)];
     let checked: Validation = validate.validate_row4(test_schema(), row);
     let first: FieldFailure = checked.failures[0];
     let ok: bool = checked.ok == false && first.col == 2 && validate.fail_code(first.kind) == 3 && first.detail == 1;
@@ -153,8 +147,8 @@ test validate_invalid_cell() -> (result: TestResult) {
 }
 
 test validate_generic_width() -> (result: TestResult) {
-    let c0: ColumnSpec = schema.make_column(c8(97, 0, 0, 0, 0, 0, 0, 0), 1, CellKind.Int, true);
-    let c1: ColumnSpec = schema.make_column(c8(98, 0, 0, 0, 0, 0, 0, 0), 1, CellKind.Bool, false);
+    let c0: ColumnSpec = schema.make_column([97, 0, 0, 0, 0, 0, 0, 0], 1, CellKind.Int, true);
+    let c1: ColumnSpec = schema.make_column([98, 0, 0, 0, 0, 0, 0, 0], 1, CellKind.Bool, false);
     let cols: [ColumnSpec; 2] = [c0, c1];
     let row: [Cell; 2] = [cell.int_cell(1), cell.missing_cell()];
     let checked: Validation = validate.validate_row(cols, row);
@@ -170,8 +164,9 @@ test push_and_overflow() -> (result: TestResult) {
     iterate i over ticks carrying t: Table = table.empty_table(test_schema()) {
         next t = table.push_row(t, good_row()).table;
     }
-    let full: PushOut = table.push_row(t, good_row());
-    return from_assertion(equals_bool(true, t.row_count == 16 && full.ok == false && full.overflow, 6014));
+    let full: PushOut = table.push_row(t, int_row(9, 8, 7, 6));
+    let unchanged: bool = image.table_digest(full.table) == image.table_digest(t);
+    return from_assertion(equals_bool(true, t.row_count == 16 && full.ok == false && full.overflow && unchanged, 6014));
 }
 
 test column_extract() -> (result: TestResult) {
@@ -194,7 +189,7 @@ test table_report_clean() -> (result: TestResult) {
 
 test table_report_names_first_bad() -> (result: TestResult) {
     let m: Cell = cell.missing_cell();
-    let bad: [Cell; 4] = [m, cell.text_cell(t32(98, 111, 98, 3), 3), cell.int_cell(5), cell.bool_cell(true)];
+    let bad: [Cell; 4] = [m, cell.text_cell(t32(98, 111, 98), 3), cell.int_cell(5), cell.bool_cell(true)];
     let t0: Table = table.empty_table(test_schema());
     let t1: Table = table.push_row(t0, good_row()).table;
     let t2: Table = table.push_row(t1, bad).table;

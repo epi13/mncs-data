@@ -71,11 +71,11 @@ fn row_digest(row: [Cell; 4]) -> (result: u64) {
 }
 
 fn table_digest(source: Table) -> (result: u64) {
-    let rows: [[Cell; 4]; 16] = source.rows;
+    let rows: [StoredRow; 16] = source.rows;
     let seed: u64 = fnv.fold<8>(fnv.offset_basis(), enc.encode_u64(schema_digest(source.schema)), 8);
     iterate i over rows carrying state: u64 = seed {
         let live: bool = i < source.row_count;
-        next state = select(live, fnv.fold<8>(state, enc.encode_u64(row_digest(rows[i])), 8), state);
+        next state = select(live, fnv.fold<8>(state, enc.encode_u64(row_digest(rows[i].cells)), 8), state);
     }
     return state;
 }

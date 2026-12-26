@@ -81,11 +81,11 @@ fn row_matches(row: [Cell; 4], pred: RowPred) -> (result: bool) {
 
 // Keep the rows that match, in order. The schema travels unchanged.
 fn filter_table(source: Table, pred: RowPred) -> (result: Table) {
-    let rows: [[Cell; 4]; 16] = source.rows;
+    let rows: [StoredRow; 16] = source.rows;
     iterate i over rows carrying out: Table = table.empty_table(source.schema) {
         let live: bool = i < source.row_count;
-        let keep: bool = live && row_matches(rows[i], pred);
-        let grown: PushOut = table.push_row(out, rows[i]);
+        let keep: bool = live && row_matches(rows[i].cells, pred);
+        let grown: PushOut = table.push_row(out, rows[i].cells);
         next out = select(keep, grown.table, out);
     }
     return out;
@@ -96,7 +96,7 @@ fn filter_table(source: Table, pred: RowPred) -> (result: Table) {
 // last, stably: absent and malformed values never invent an order,
 // and equal keys keep their input order. Returns the permutation.
 fn sort_order(source: Table, col: u64, ascending: bool) -> (result: [u64; 16]) {
-    let rows: [[Cell; 4]; 16] = source.rows;
+    let rows: [StoredRow; 16] = source.rows;
     let slot: u64 = select(col < 4, col, 0);
     iterate i over rows carrying order: [u64; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] {
         next order = place_extreme(order, rows, slot, source.row_count, i, ascending);
@@ -104,15 +104,15 @@ fn sort_order(source: Table, col: u64, ascending: bool) -> (result: [u64; 16]) {
     return order;
 }
 
-fn sort_key(rows: [[Cell; 4]; 16], slot: u64, index: u64) -> (result: Cell) {
+fn sort_key(rows: [StoredRow; 16], slot: u64, index: u64) -> (result: Cell) {
     let at: u64 = select(index < 16, index, 0);
-    let row: [Cell; 4] = rows[at];
+    let row: [Cell; 4] = rows[at].cells;
     return row[slot];
 }
 
 // One selection step: find the minimum over positions [i, live) and
 // swap it into position i. Rounds past the live window carry through.
-fn place_extreme(order: [u64; 16], rows: [[Cell; 4]; 16], slot: u64, live_count: u64, i: u64, ascending: bool) -> (result: [u64; 16]) {
+fn place_extreme(order: [u64; 16], rows: [StoredRow; 16], slot: u64, live_count: u64, i: u64, ascending: bool) -> (result: [u64; 16]) {
     if i < live_count && i < 16 {
         iterate j over order carrying best: u64 = i {
             next best = prefer_extreme(order, rows, slot, live_count, i, best, j, ascending);
@@ -128,7 +128,7 @@ fn place_extreme(order: [u64; 16], rows: [[Cell; 4]; 16], slot: u64, live_count:
 // sinks last in both directions); among ordered keys the strictly
 // better one wins and ties keep the incumbent (stability both ways).
 // Unordered candidates never displace anything.
-fn prefer_extreme(order: [u64; 16], rows: [[Cell; 4]; 16], slot: u64, live_count: u64, i: u64, best: u64, j: u64, ascending: bool) -> (result: u64) {
+fn prefer_extreme(order: [u64; 16], rows: [StoredRow; 16], slot: u64, live_count: u64, i: u64, best: u64, j: u64, ascending: bool) -> (result: u64) {
     let in_window: bool = j >= i && j < live_count && j < 16;
     if in_window {
         let here: u64 = select(j < 16, j, 0);
@@ -155,11 +155,11 @@ fn swap_positions(order: [u64; 16], a: u64, b: u64) -> (result: [u64; 16]) {
 
 // Reorder rows by a precomputed permutation (see `sort_order`).
 fn permute(source: Table, order: [u64; 16]) -> (result: Table) {
-    let rows: [[Cell; 4]; 16] = source.rows;
+    let rows: [StoredRow; 16] = source.rows;
     iterate i over rows carrying out: Table = table.empty_table(source.schema) {
         let live: bool = i < source.row_count;
         let at: u64 = select(i < 16, i, 0);
-        let grown: PushOut = table.push_row(out, rows[select(order[at] < 16, order[at], 0)]);
+        let grown: PushOut = table.push_row(out, rows[select(order[at] < 16, order[at], 0)].cells);
         next out = select(live, grown.table, out);
     }
     return out;

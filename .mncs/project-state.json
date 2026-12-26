@@ -2,7 +2,8 @@
   "schema_version": "mncs.project-intent/1",
   "purpose": "The smallest coherent typed data layer MNCS actually needs: explicit schemas, honest missing/invalid cell semantics, schema validation, composable table transforms, deterministic CSV interchange, and content digests for the Store/Lineage boundary.",
   "entry": [
-    "python3 scripts/run_tests.py"
+    "../mncs-language/target/release/mncs test tests/native/datacore.mncs --library src --library ../mncs-test/native --library ../mncs-stdlib/library --result target/datacore.json --format json",
+    "../mncs-language/target/release/mncs test tests/native/dataio.mncs --library src --library ../mncs-test/native --library ../mncs-stdlib/library --result target/dataio.json --format json"
   ],
   "milestones": [
     {

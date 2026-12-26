@@ -32,10 +32,10 @@
    exact spellings (`schema_digest`, `row_digest`, `table_digest`,
    `bytes_digest256`) and `TransformNote` op/input/output triples for
    Lineage filing. No graph semantics here.
-8. **Testing** (`tests/native/`, `scripts/run_tests.py`) — `datacore`
-   (29 assertions) and `dataio` (20 assertions) through canonical
+8. **Testing** (`tests/native/`, `.mncs/project.json`) — `datacore`
+   (29 assertions) and `dataio` (21 assertions) through canonical
    `mncs test`, including `mncs.test.generative` round-trip
-   properties; evidence envelopes carry run identity.
+   properties. Each suite writes its own native result and run identity.
 
 ## Data flow
 

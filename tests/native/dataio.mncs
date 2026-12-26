@@ -17,19 +17,15 @@ use mncs.data.ops.v1 as ops;
 use mncs.data.csv.v1 as csv;
 use mncs.data.image.v1 as image;
 
-fn c8(a: byte, b: byte, c: byte, d: byte, e: byte, f: byte, g: byte, h: byte) -> (result: [byte; 8]) {
-    return [a, b, c, d, e, f, g, h];
-}
-
-fn t32(a: byte, b: byte, c: byte, len: u64) -> (result: [byte; 32]) {
+fn t32(a: byte, b: byte, c: byte) -> (result: [byte; 32]) {
     return [a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 }
 
 fn test_schema() -> (result: Schema4) {
-    let id_col: ColumnSpec = schema.make_column(c8(105, 100, 0, 0, 0, 0, 0, 0), 2, CellKind.Int, true);
-    let name_col: ColumnSpec = schema.make_column(c8(110, 97, 109, 101, 0, 0, 0, 0), 4, CellKind.Text, false);
-    let age_col: ColumnSpec = schema.make_column(c8(97, 103, 101, 0, 0, 0, 0, 0), 3, CellKind.Int, false);
-    let ok_col: ColumnSpec = schema.make_column(c8(111, 107, 0, 0, 0, 0, 0, 0), 2, CellKind.Bool, true);
+    let id_col: ColumnSpec = schema.make_column([105, 100, 0, 0, 0, 0, 0, 0], 2, CellKind.Int, true);
+    let name_col: ColumnSpec = schema.make_column([110, 97, 109, 101, 0, 0, 0, 0], 4, CellKind.Text, false);
+    let age_col: ColumnSpec = schema.make_column([97, 103, 101, 0, 0, 0, 0, 0], 3, CellKind.Int, false);
+    let ok_col: ColumnSpec = schema.make_column([111, 107, 0, 0, 0, 0, 0, 0], 2, CellKind.Bool, true);
     return schema.make_schema(id_col, name_col, age_col, ok_col);
 }
 
@@ -57,7 +53,7 @@ test emit_int_row_exact() -> (result: TestResult) {
 }
 
 test emit_mixed_row_exact() -> (result: TestResult) {
-    let row: [Cell; 4] = [cell.text_cell(t32(104, 105, 0, 2), 2), cell.bool_cell(true), cell.missing_cell(), cell.invalid_cell(2)];
+    let row: [Cell; 4] = [cell.text_cell(t32(104, 105, 0), 2), cell.bool_cell(true), cell.missing_cell(), cell.invalid_cell(2)];
     let buf: LineBuf = csv.emit_row(row);
     let expected: [byte; 64] = [104, 105, 44, 116, 114, 117, 101, 44, 44, 33, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     return from_assertion(equals_bool(true, line_eq(buf, expected, 11), 6102));
@@ -86,7 +82,7 @@ test parse_clean_line() -> (result: TestResult) {
     let v0: IntView = cell.as_int(parsed.cells[0]);
     let v2: IntView = cell.as_int(parsed.cells[2]);
     let b3: BoolView = cell.as_bool(parsed.cells[3]);
-    let want_text: Cell = cell.text_cell(t32(97, 110, 110, 3), 3);
+    let want_text: Cell = cell.text_cell(t32(97, 110, 110), 3);
     let ok: bool = csv.line_code(parsed.status) == 0 && parsed.n == 4 && v0.value == 7 && cell.cell_eq(parsed.cells[1], want_text) && v2.value == 33 && b3.value;
     return from_assertion(equals_bool(true, ok, 6105));
 }
@@ -169,12 +165,21 @@ test parse_int_edges() -> (result: TestResult) {
 
 // --- round trips and properties ---
 
+// Two independent batches keep all eight replay indices within the
+// default Gen 9 per-declaration step budget.
 test roundtrip_generated_rows() -> (result: TestResult) {
-    let ticks: [u64; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
-    iterate k over ticks carrying good: bool = true {
-        next good = good && roundtrip_case(k);
+    return from_assertion(equals_bool(true, roundtrip_batch([0, 1, 2, 3]), 6115));
+}
+
+test roundtrip_generated_rows_second_half() -> (result: TestResult) {
+    return from_assertion(equals_bool(true, roundtrip_batch([4, 5, 6, 7]), 6121));
+}
+
+fn roundtrip_batch(indices: [u64; 4]) -> (result: bool) {
+    iterate i over indices carrying good: bool = true {
+        next good = good && roundtrip_case(indices[i]);
     }
-    return from_assertion(equals_bool(true, good, 6115));
+    return good;
 }
 
 fn roundtrip_case(k: u64) -> (result: bool) {
@@ -183,7 +188,7 @@ fn roundtrip_case(k: u64) -> (result: bool) {
     let flag: bool = replay(999, k, 2) == 1;
     let gap: bool = k % 3 == 0;
     let m: Cell = cell.missing_cell();
-    let row: [Cell; 4] = [cell.int_cell(a), cell.text_cell(t32(107, 0, 0, 1), 1), cell.int_cell(b), select(gap, m, cell.bool_cell(flag))];
+    let row: [Cell; 4] = [cell.int_cell(a), cell.text_cell(t32(107, 0, 0), 1), cell.int_cell(b), select(gap, m, cell.bool_cell(flag))];
     let buf: LineBuf = csv.emit_row(row);
     let back: ParseRow = csv.parse_typed(test_schema(), buf.bytes, buf.len, false);
     let same0: bool = cell.cell_eq(back.cells[0], row[0]);
@@ -194,14 +199,14 @@ fn roundtrip_case(k: u64) -> (result: bool) {
 }
 
 test roundtrip_space_text() -> (result: TestResult) {
-    let row: [Cell; 4] = [cell.int_cell(1), cell.text_cell(t32(97, 32, 98, 3), 3), cell.int_cell(2), cell.bool_cell(true)];
+    let row: [Cell; 4] = [cell.int_cell(1), cell.text_cell(t32(97, 32, 98), 3), cell.int_cell(2), cell.bool_cell(true)];
     let buf: LineBuf = csv.emit_row(row);
     let back: ParseRow = csv.parse_typed(test_schema(), buf.bytes, buf.len, false);
     return from_assertion(equals_bool(true, cell.cell_eq(back.cells[1], row[1]), 6116));
 }
 
 test comma_text_never_silent() -> (result: TestResult) {
-    let row: [Cell; 4] = [cell.int_cell(1), cell.text_cell(t32(97, 44, 98, 3), 3), cell.int_cell(2), cell.bool_cell(true)];
+    let row: [Cell; 4] = [cell.int_cell(1), cell.text_cell(t32(97, 44, 98), 3), cell.int_cell(2), cell.bool_cell(true)];
     let buf: LineBuf = csv.emit_row(row);
     let back: ParseRow = csv.parse_typed(test_schema(), buf.bytes, buf.len, false);
     return from_assertion(equals_bool(true, csv.line_code(back.status) == 1, 6117));

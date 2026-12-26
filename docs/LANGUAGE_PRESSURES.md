@@ -1,10 +1,63 @@
 # MNCS language pressure ledger
 
-For each finding: the Data workload, current behavior, desired
-behavior, reproducer, owning layer, workaround, and closure test. All
-entries were hit building the canonical slice (`src/data`, profile
-0.18) and are evidenced by compiler diagnostics, probes, or runtime
-results from this campaign.
+## Gen 10 handoff
+
+The baseline is Data `a79e2da`. Checkouts used for the probes were
+Compiler `a543560`, VM `30c5c87`, Test `a663e79`, Stdlib `4308286`
+and Language `122ac5f`. The release Language command and the Gen 9
+runner both pass 29 core and 21 interchange tests without skips.
+The repository has no host source. The external Gen 9 runner still
+uses Python for transport. The two normal project commands invoke
+the Language executable directly and report zero host subprocesses.
+
+### P-DATA-009 — Gen 9 rejects nested fixed arrays in record fields
+
+Thirteen original tests failed VM emission while building tables.
+The [isolated test](../pressure/nested_rows.mncs) removes all Data
+dependencies. Run these commands separately from the Data root.
+
+```bash
+../mncs-language/target/release/mncs test pressure/nested_rows.mncs --library ../mncs-test/native --format json
+../mncs-test/bin/mncs-test gen9 pressure/nested_rows.mncs
+```
+
+Language passes. Gen 9 exits 3 with `native vm_emit rejected input:
+error_code=4 fn=0 blk=0 inst=3`. This is a compiler rejection before
+the assertion runs. The active suites use `[StoredRow; 16]` with
+`cells: [Cell; 4]` instead of `[[Cell; 4]; 16]`. The separate pressure
+fixture should pass unchanged on both paths before retiring the
+workaround. Compiler diagnostics should identify the source field.
+
+### P-DATA-010 — VM step budget for generated CSV cases
+
+The original eight indices took 214,903 steps together under a
+1,000,000-step diagnostic run. The default is 200,000 per declaration.
+The two batches take 107,452 and 107,504 steps with identical seeds
+and index coverage. This is a VM cost and runner budget issue.
+Recombine only when the same eight cases fit the default budget.
+
+Reproduce the full Gen 9 run with the sibling compiler bootstrapped.
+
+```bash
+../mncs-test/bin/mncs-test gen9 \
+  --dependency ../mncs-stdlib/library/std/text_view.mncs \
+  --dependency ../mncs-stdlib/library/std/encoding.mncs \
+  --dependency ../mncs-stdlib/library/std/fnv1a.mncs \
+  --dependency src/data/cell.mncs --dependency src/data/schema.mncs \
+  --dependency src/data/validate.mncs --dependency src/data/table.mncs \
+  --dependency src/data/ops.mncs --dependency src/data/csv.mncs \
+  --dependency src/data/image.mncs \
+  tests/native/datacore.mncs tests/native/dataio.mncs
+```
+
+### Language retests
+
+The release Language frontend still rejects inferred `fnv.fold`
+on the eight-byte encoding (MNE220), `CellKind.Int == CellKind.Bool`
+(MNE121) and the quoted spelling `"id"` (MNL002). These are frontend
+observations. Gen 9 parity for those negative cases is unverified.
+Inline sequence arguments now work on both paths. The remaining
+entries below are historical unless explicitly retested above.
 
 ## P-DATA-001: no lambdas or closures for predicates (designed around)
 
@@ -36,19 +89,10 @@ results from this campaign.
 - Closure: inference success on the image module without turbofish.
 - Blocking: no.
 
-## P-DATA-003: sequence literals do not elaborate as call arguments
+## P-DATA-003 — closed for concrete byte-array arguments
 
-- Workload: `make_column([105, 100, ...], 2, ...)` with a concrete
-  `[byte; 8]` parameter.
-- Current: fails at the call site (`MNE117`/`MNE133` surfacing on the
-  poisoned binding); typed lets work.
-- Desired: literal elaboration against concrete sequence parameters,
-  or a diagnostic at the literal.
-- Reproducer: `/tmp/datasmoke/sortprobe.mncs` (first revision).
-- Owner: mncs-language (read-only this campaign).
-- Workaround: `c8`/`t32` chunk helpers plus typed lets everywhere.
-- Closure: the probe compiling with inline literals.
-- Blocking: no.
+Both suites now pass eight-byte literals directly to `schema.make_column`.
+The core suite also exercises this form with `schema.pad_name`.
 
 ## P-DATA-004: float cells deferred (non-goal with a reason)
 
@@ -68,7 +112,7 @@ results from this campaign.
 
 - Workload: column names, text spellings, CSV words.
 - Current: `"` rejected at lexing (`MNL002`, evidenced last campaign);
-  all spellings are numeric bytes via `c8`/`t32` chunk helpers.
+  all spellings are numeric bytes via arrays and `t32`.
 - Desired: byte-string literals projecting to bounded arrays.
 - Owner: mncs-language (read-only this campaign).
 - Workaround: chunk helpers with comments.

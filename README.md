@@ -6,12 +6,16 @@
 The smallest coherent typed data layer MNCS actually needs: explicit schemas, honest missing/invalid cell semantics, schema validation, composable table transforms, deterministic CSV interchange, and content digests for the Store/Lineage boundary.
 
 ```bash
-python3 scripts/run_tests.py
+../mncs-language/target/release/mncs test tests/native/datacore.mncs --library src --library ../mncs-test/native --library ../mncs-stdlib/library --result target/datacore.json --format json
+```
+
+```bash
+../mncs-language/target/release/mncs test tests/native/dataio.mncs --library src --library ../mncs-test/native --library ../mncs-stdlib/library --result target/dataio.json --format json
 ```
 
 Declared capabilities (declarations do not establish execution health):
 
-- `typed-data/0.1` — mncs-library (experimental)
+- `typed-data/0.2` — mncs-library (experimental)
 
 Semantic sources and ownership: `.mncs/projections.json`.
 <!-- MNCS:generated:end -->
@@ -26,6 +30,13 @@ semantics**. It does not own persistence (Store), project contracts
 (Commons), provenance graphs (Lineage), or language-level collections
 (stdlib). Tables persist by value; digests and transformation notes are
 the integration surface — never a second database.
+
+## Migrating from typed-data 0.1
+
+Each element of `Table.rows` is now a `StoredRow`. Read the four cells
+with `rows[i].cells`. Callers of `push_row` still supply `[Cell; 4]`.
+Rebuild any persisted 0.1 tables from their schema and live rows before
+loading them as 0.2 values. The digest still folds the same cell data.
 
 ## What Data owns
 
@@ -109,13 +120,19 @@ Truncated, Invalid) instead of trapping or dropping.
 
 ## Verification
 
-```
-python3 scripts/run_tests.py                 # both suites via `mncs test`
-python3 scripts/run_tests.py --suites datacore
-python3 scripts/run_tests.py --suites dataio
-```
+Run both project entry commands above from the repository root with
+sibling Language (release build), Test and Stdlib checkouts. Each command
+runs one independent obligation. Require exit zero and a PASS verdict
+from **both**. Add `--filter NAME` for a focused run.
 
-49 native assertions: construction, validation (exact failure codes),
+The compiler writes the full native result to `target/datacore.json`
+or `target/dataio.json` and emits it on stdout. Each run replaces its
+suite file. Change `--result` for archival runs. These results include
+the run ID, selection, individual outcomes and execution evidence.
+The former combined Python envelope and its Git revision fields are
+retired. Record checkout revisions separately for release evidence.
+
+50 native assertions: construction, validation (exact failure codes),
 missing/optional semantics, filter/sort/project/aggregate, overflow,
 byte-exact emission, 8-case generated round-trip properties
 (`mncs.test.generative`), malformed inputs (bad int/bool, ragged,
@@ -131,10 +148,5 @@ past the 16-row chunk contract · schema version ladders.
 
 ## Pressures
 
-`docs/LANGUAGE_PRESSURES.md` records eight evidenced findings:
-lambdas for predicates, explicit generic args at view boundaries,
-inline literals as call args, float-cell deferral, and the standing
-frictions (no strings, no enum equality, reserved words, view-mutation
-refusals). Doctor reports `DOC102: unknown profile 0.18` for every
-`.mncs` file here; the toolchain runs profile 0.18 (as in sibling
-campaigns), so this is Doctor's stale registry, not a source defect.
+See [the language pressure ledger](docs/LANGUAGE_PRESSURES.md) for
+Gen 9 VM emission failures, compiler probes and historical findings.

@@ -1,0 +1,13 @@
+mncs 0.18;
+module mncs.data.pressure.grid;
+use mncs.test.assertions;
+use mncs.test.suite;
+
+record Grid { rows: [[u64; 2]; 2] }
+
+test read_grid() -> (result: TestResult) {
+    let r: [u64; 2] = [1, 2];
+    let g: Grid = Grid { rows: [r, r] };
+    let first: [u64; 2] = g.rows[0];
+    return from_assertion(equals_bool(true, first[1] == 2, 6099));
+}

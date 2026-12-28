@@ -1,3 +1,5 @@
 target/
 .mncs/doctor/
 __pycache__/
+
+/.worktrees/

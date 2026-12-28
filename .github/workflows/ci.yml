@@ -1,0 +1,84 @@
+name: Native Data
+on:
+  push:
+    branches: [main, 'native/phase1-data-*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      MNCS_NATIVE_APPLICATION_CACHE_DIR: ${{ github.workspace }}/compiler-cache
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: mncs-data
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: epi13/mncs-language
+          ref: f06513c35583ab74258b360ca4a903d9b487f14f
+          path: mncs-language
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: epi13/mncs-stdlib
+          ref: f04c01fb8b7729b1fd00b4419b462c411f2c4413
+          path: mncs-stdlib
+          sparse-checkout: library
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: epi13/mncs-test
+          ref: 201ebfdb0b837125c7ed582daba7f9ea0a3999f6
+          path: mncs-test
+          sparse-checkout: native
+          persist-credentials: false
+      - name: Build the pinned Gen-10 bootstrap
+        working-directory: mncs-language
+        run: cargo build --locked --release -p mncs-cli
+      - name: Verify every declared Data suite
+        working-directory: mncs-data
+        shell: bash
+        run: |
+          cli=../mncs-language/target/release/mncs
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            ln -s mncs ../mncs-language/target/release/mncs-gen10
+            export PATH="$PWD/../mncs-language/target/release:$PATH"
+            runner=()
+          else
+            runner=("$cli" run-launcher)
+          fi
+          mkdir -p target
+          diff -u <(printf '%s\n' tests/native/*.mncs | sort) \
+            <(tail -n +2 bin/mncs-data | jq -r '.routes[].prefix[1].relative | ltrimstr("../")' | tr -d '\r' | sort)
+          diff -u <(tail -n +2 bin/mncs-data | jq -r '.routes | keys[]' | tr -d '\r' | sort) \
+            <(jq -r '.contracts.tests[].command.argv[1]' .mncs/project.json | tr -d '\r' | sort)
+          count=$(jq '.contracts.tests | length' .mncs/project.json | tr -d '\r')
+          for ((i=0; i<count; i++)); do
+            mapfile -t args < <(jq -r --argjson i "$i" '.contracts.tests[$i].command.argv[]' .mncs/project.json | tr -d '\r')
+            echo "Running ${args[1]}"
+            "${runner[@]}" "${args[@]}" > target/stdout.tmp
+            jq -se 'length == 2 and .[0] == .[1]' target/stdout.tmp "target/${args[1]}.json"
+          done
+          jq -se --argjson count "$count" 'length == $count and (map(.summary.passed) | add) >= 50 and
+            all(.[]; .verdict == "PASS" and .execution.fallback == false and .execution.host_subprocesses == 0
+              and .summary.passed > 0 and .summary.passed == .selection.available_test_count)' target/*.json
+          if "$cli" run-launcher bin/mncs-data unknown; then exit 1; fi
+          if "$cli" run-launcher bin/mncs-data; then exit 1; fi
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: data-${{ matrix.os }}
+          path: mncs-data/target/*.json
+          if-no-files-found: error

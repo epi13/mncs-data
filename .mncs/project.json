@@ -1,7 +1,7 @@
 {
   "schema_version": "mncs-family.repository-manifest/v0alpha1",
   "repository": "mncs-data",
-  "revision": 3,
+  "revision": 4,
   "manifest_location": "in-repository",
   "authority": {
     "note": "Data owns typed interchange values and transformation semantics; it does not own persistence, project contracts, provenance graphs, language collections, or float semantics."
@@ -28,15 +28,8 @@
         "obligation": "self",
         "command": {
           "argv": [
-            "../mncs-language/target/release/mncs",
-            "test",
-            "tests/native/datacore.mncs",
-            "--library",
-            "src",
-            "--library",
-            "../mncs-test/native",
-            "--library",
-            "../mncs-stdlib/library",
+            "bin/mncs-data",
+            "datacore",
             "--result",
             "target/datacore.json",
             "--format",
@@ -53,15 +46,8 @@
         "obligation": "self",
         "command": {
           "argv": [
-            "../mncs-language/target/release/mncs",
-            "test",
-            "tests/native/dataio.mncs",
-            "--library",
-            "src",
-            "--library",
-            "../mncs-test/native",
-            "--library",
-            "../mncs-stdlib/library",
+            "bin/mncs-data",
+            "dataio",
             "--result",
             "target/dataio.json",
             "--format",

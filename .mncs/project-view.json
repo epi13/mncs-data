@@ -12,12 +12,12 @@
   ],
   "dependencies": [],
   "entry": [
-    "../mncs-language/target/release/mncs test tests/native/datacore.mncs --library src --library ../mncs-test/native --library ../mncs-stdlib/library --result target/datacore.json --format json",
-    "../mncs-language/target/release/mncs test tests/native/dataio.mncs --library src --library ../mncs-test/native --library ../mncs-stdlib/library --result target/dataio.json --format json"
+    "bin/mncs-data datacore --result target/datacore.json --format json",
+    "bin/mncs-data dataio --result target/dataio.json --format json"
   ],
   "purpose": "The smallest coherent typed data layer MNCS actually needs: explicit schemas, honest missing/invalid cell semantics, schema validation, composable table transforms, deterministic CSV interchange, and content digests for the Store/Lineage boundary.",
   "repository": "mncs-data",
   "schema_version": "mncs.project-view/1",
-  "source_identity": "sha256:e4a09942b60824fbf62dd550e530982ac5fa3188a85b70a2225cec4b99f84dc4",
+  "source_identity": "sha256:2041deeca0c939d33339054ba295d75e78a26f8d1f65ca710ee02dc3d7df6c82",
   "structure": {}
 }

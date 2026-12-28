@@ -6,11 +6,11 @@
 The smallest coherent typed data layer MNCS actually needs: explicit schemas, honest missing/invalid cell semantics, schema validation, composable table transforms, deterministic CSV interchange, and content digests for the Store/Lineage boundary.
 
 ```bash
-../mncs-language/target/release/mncs test tests/native/datacore.mncs --library src --library ../mncs-test/native --library ../mncs-stdlib/library --result target/datacore.json --format json
+bin/mncs-data datacore --result target/datacore.json --format json
 ```
 
 ```bash
-../mncs-language/target/release/mncs test tests/native/dataio.mncs --library src --library ../mncs-test/native --library ../mncs-stdlib/library --result target/dataio.json --format json
+bin/mncs-data dataio --result target/dataio.json --format json
 ```
 
 Declared capabilities (declarations do not establish execution health):
@@ -121,7 +121,7 @@ Truncated, Invalid) instead of trapping or dropping.
 ## Verification
 
 Run both project entry commands above from the repository root with
-sibling Language (release build), Test and Stdlib checkouts. Each command
+Gen-10 and sibling Test and Stdlib checkouts. Each command
 runs one independent obligation. Require exit zero and a PASS verdict
 from **both**. Add `--filter NAME` for a focused run.
 
@@ -150,3 +150,9 @@ past the 16-row chunk contract · schema version ladders.
 
 See [the language pressure ledger](docs/LANGUAGE_PRESSURES.md) for
 Gen 9 VM emission failures, compiler probes and historical findings.
+
+## Native launcher
+
+Install `mncs-gen10` on PATH. Place `mncs-test` and `mncs-stdlib` beside the checkout or linked worktree. [CI](.github/workflows/ci.yml) pins the versions.
+
+Run `bin/mncs-data datacore --format text` on Linux or `mncs-gen10.exe run-launcher bin/mncs-data datacore --format text` on Windows. The project entry commands save JSON reports under `target/`.
